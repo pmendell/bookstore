@@ -1,0 +1,259 @@
+<main class="app-shell">
+  @if (isUnlocked()) {
+    <button type="button" class="lock-button" title="Lock app" aria-label="Lock app" (click)="lockNow()">🔒</button>
+  }
+
+  @if (!isUnlocked()) {
+    <form class="unlock-panel" autocomplete="off" (ngSubmit)="unlock()">
+      <label for="bookmark-key">Bookmark key</label>
+      <input
+        id="bookmark-key"
+        name="bookmark-key"
+        type="password"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [ngModel]="password()"
+        (ngModelChange)="password.set($event)"
+      />
+      <button type="submit">Unlock</button>
+    </form>
+    @if (errorMessage()) {
+      <p class="error">{{ errorMessage() }}</p>
+    }
+  } @else if (!hasEnteredApp()) {
+    @if (!isChangingPassword()) {
+      <section class="choice-panel">
+        <button type="button" (click)="enterApp()">Enter</button>
+        <button type="button" (click)="showChangePassword()">Change Password</button>
+      </section>
+    } @else {
+      <form class="change-password-panel" (ngSubmit)="changePassword()">
+        <label for="new-password">New password</label>
+        <input
+          id="new-password"
+          name="new-password"
+          type="password"
+          autocomplete="new-password"
+          [ngModel]="newPassword()"
+          (ngModelChange)="newPassword.set($event)"
+        />
+
+        <label for="confirm-password">Confirm new password</label>
+        <input
+          id="confirm-password"
+          name="confirm-password"
+          type="password"
+          autocomplete="new-password"
+          [ngModel]="confirmPassword()"
+          (ngModelChange)="confirmPassword.set($event)"
+        />
+
+        <div class="change-password-actions">
+          <button type="submit">Save Password</button>
+          <button type="button" (click)="cancelChangePassword()">Cancel</button>
+        </div>
+      </form>
+    }
+
+    @if (errorMessage()) {
+      <p class="error">{{ errorMessage() }}</p>
+    }
+  } @else {
+  <section class="status-row" aria-live="polite">
+    <span>{{ filteredEntries().length }} of {{ entries().length }} shown</span>
+  </section>
+
+  @if (errorMessage()) {
+    <p class="error">{{ errorMessage() }}</p>
+  }
+
+  <section class="bookmark-table" aria-label="URL bookmarks">
+    <div class="table-header">
+      <span></span>
+      <div class="keywords-column-header">
+        <div class="keywords-toolbar">
+          <span class="column-title">Keywords</span>
+          <div class="column-controls">
+            <button
+              type="button"
+              class="sort-arrow"
+              [class.active]="isSortActive('keywords', 'asc')"
+              aria-label="Sort keywords ascending"
+              (click)="setSort('keywords', 'asc')"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="sort-arrow"
+              [class.active]="isSortActive('keywords', 'desc')"
+              aria-label="Sort keywords descending"
+              (click)="setSort('keywords', 'desc')"
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              class="panel-toggle"
+              [class.active]="keywordListPanel() === 'abc'"
+              (click)="toggleKeywordListPanel('abc')"
+            >
+              ABC
+            </button>
+            <button
+              type="button"
+              class="panel-toggle"
+              [class.active]="keywordListPanel() === 'freq'"
+              (click)="toggleKeywordListPanel('freq')"
+            >
+              Freq
+            </button>
+          </div>
+          <input
+            id="keyword-filter"
+            class="keyword-search"
+            type="search"
+            aria-label="Search keywords"
+            [ngModel]="filterText()"
+            (ngModelChange)="filterText.set($event)"
+            [placeholder]="filterPlaceholder()"
+          />
+          <button type="button" class="clear-filter" aria-label="Clear search" (click)="clearFilter()">Clr</button>
+          <button
+            type="button"
+            class="panel-toggle"
+            [class.active]="regexFilterMode()"
+            aria-label="Toggle regex search"
+            (click)="toggleRegexFilterMode()"
+          >
+            Rx
+          </button>
+          @if (regexFilterMode()) {
+            <button
+              type="button"
+              class="help-toggle"
+              aria-label="Show regex crib sheet"
+              (click)="toggleRegexCribSheet()"
+            >
+              ?
+            </button>
+          }
+        </div>
+        @if (keywordListPanel()) {
+          <div class="keyword-list-panel" role="listbox" [attr.aria-label]="keywordListPanel() === 'abc' ? 'Keywords A-Z' : 'Keywords by frequency'">
+            @for (keyword of keywordListItems(); track keyword) {
+              <button
+                type="button"
+                class="keyword-list-item"
+                role="option"
+                (click)="selectKeywordForFilter(keyword)"
+              >
+                {{ keyword }}
+              </button>
+            } @empty {
+              <p class="keyword-list-empty">No keywords yet.</p>
+            }
+          </div>
+        }
+        @if (filterError()) {
+          <p class="error filter-error">Invalid regex: {{ filterError() }}</p>
+        }
+      </div>
+      <span class="column-title">URL</span>
+      <div class="last-access-column-header">
+        <div class="column-header-row">
+          <span class="column-title">Last Access</span>
+          <div class="column-controls">
+            <button
+              type="button"
+              class="sort-arrow"
+              [class.active]="isSortActive('lastAccess', 'asc')"
+              aria-label="Sort last access ascending"
+              (click)="setSort('lastAccess', 'asc')"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="sort-arrow"
+              [class.active]="isSortActive('lastAccess', 'desc')"
+              aria-label="Sort last access descending"
+              (click)="setSort('lastAccess', 'desc')"
+            >
+              ↓
+            </button>
+          </div>
+        </div>
+      </div>
+      <span></span>
+    </div>
+
+    @for (entry of displayedEntries(); track entry.id) {
+      <div class="bookmark-row" (focusin)="pinRow(entry.id)" (focusout)="onRowFocusOut($event, entry.id)">
+        <div class="row-actions">
+          <button type="button" class="go-button" title="Open URL" [disabled]="!entry.url.trim()" (click)="openEntry(entry)">Go</button>
+        </div>
+
+        <textarea
+          [ngModel]="keywordText(entry)"
+          (ngModelChange)="updateKeywords(entry.id, $event)"
+          placeholder='docs angular "api reference"'
+          rows="1"
+        ></textarea>
+
+        <textarea
+          [ngModel]="entry.url"
+          (ngModelChange)="updateUrl(entry.id, $event)"
+          placeholder="https://example.com"
+          rows="1"
+        ></textarea>
+
+        <span class="last-access-cell">{{ formatLastAccess(entry.lastAccess) }}</span>
+
+        <div class="row-actions row-actions-end">
+          <button type="button" class="icon-button" title="Insert URL below" (click)="addEntryAfter(entry.id); $event.stopPropagation()">+</button>
+          <button type="button" class="icon-button" title="Remove URL" (click)="removeEntry(entry.id); $event.stopPropagation()">-</button>
+        </div>
+      </div>
+    } @empty {
+      @if (entries().length === 0) {
+        <p class="empty-state">No URLs loaded. Add the first entry to the JSON file, then refresh this page.</p>
+      } @else {
+        <p class="empty-state">No URLs match the current filter.</p>
+      }
+    }
+  </section>
+
+  @if (showRegexCribSheet()) {
+    <div class="modal-backdrop" (click)="closeRegexCribSheet()">
+      <section
+        class="regex-crib-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="regex-crib-title"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="regex-crib-header">
+          <h2 id="regex-crib-title">Regex crib sheet</h2>
+          <button type="button" class="modal-close" (click)="closeRegexCribSheet()">Close</button>
+        </header>
+        <p class="regex-crib-intro">
+          Regex search is case-insensitive and matches against all keywords in a row. Click an example to use it.
+        </p>
+        <ul class="regex-crib-list">
+          @for (entry of regexCribSheet; track entry.label) {
+            <li class="regex-crib-item">
+              <div class="regex-crib-label">{{ entry.label }}</div>
+              <button type="button" class="regex-crib-pattern" (click)="applyRegexExample(entry.pattern)">
+                <code>{{ entry.pattern }}</code>
+              </button>
+              <p class="regex-crib-note">{{ entry.note }}</p>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+  }
+</main>

@@ -1,0 +1,58 @@
+{
+  "name": "bookstore",
+  "version": "0.0.0",
+  "bin": "server.cjs",
+  "scripts": {
+    "ng": "ng",
+    "start": "concurrently --kill-others --names api,angular \"npm run api\" \"npm run start:client\"",
+    "start:client": "ng serve --proxy-config proxy.conf.json",
+    "api": "node server.cjs",
+    "build": "npm run build:client && npm run build:copy && npm run dist:all",
+    "build:client": "ng build",
+    "build:copy": "node scripts/copy-client.cjs",
+    "dist:linux": "node scripts/run-pkg.cjs node22-linux-x64 dist/bookstore-linux",
+    "dist:win": "node scripts/run-pkg.cjs node22-win-x64 dist/bookstore-win.exe",
+    "dist:mac-arm": "node scripts/run-pkg.cjs node22-macos-arm64 dist/bookstore-mac-arm",
+    "dist:mac-x64": "node scripts/run-pkg.cjs node22-macos-x64 dist/bookstore-mac-x64",
+    "dist:all": "npm run dist:linux && npm run dist:win && npm run dist:mac-arm && npm run dist:mac-x64",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test"
+  },
+  "pkg": {
+    "assets": [
+      "server-public/**/*"
+    ],
+    "scripts": [
+      "server.cjs"
+    ]
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/common": "^19.2.0",
+    "@angular/compiler": "^19.2.0",
+    "@angular/core": "^19.2.0",
+    "@angular/forms": "^19.2.0",
+    "@angular/platform-browser": "^19.2.0",
+    "@angular/platform-browser-dynamic": "^19.2.0",
+    "@angular/router": "^19.2.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "^19.2.26",
+    "@angular/cli": "^19.2.26",
+    "@angular/compiler-cli": "^19.2.0",
+    "@types/jasmine": "~5.1.0",
+    "@yao-pkg/pkg": "^6.19.0",
+    "concurrently": "^9.2.1",
+    "into-stream": "^6.0.0",
+    "jasmine-core": "~5.6.0",
+    "karma": "~6.4.0",
+    "karma-chrome-launcher": "~3.2.0",
+    "karma-coverage": "~2.2.0",
+    "karma-jasmine": "~5.1.0",
+    "karma-jasmine-html-reporter": "~2.1.0",
+    "typescript": "~5.7.2"
+  }
+}
