@@ -19,9 +19,18 @@ if (!nodePath) {
   process.exit(1);
 }
 
+// Package the project root so pkg reads package.json `bin` + `pkg.assets`.
+//
+// Frontend packages must stay in devDependencies: pkg walks `dependencies`
+// and embeds them in the binary even when server.cjs never requires them.
+//
+// --public --no-bytecode ships JS as source. Bytecode generation for
+// node22-x64 targets fails when cross-compiling from other hosts/arches
+// (this machine is not a native node22-x64 builder), which is what
+// produced the earlier "Failed to generate V8 bytecode" warnings.
 const result = spawnSync(
   nodePath,
-  [pkgBin, '.', '--public', '--target', target, '--output', output],
+  [pkgBin, '.', '--public', '--no-bytecode', '--target', target, '--output', output],
   {
     cwd: path.resolve(__dirname, '..'),
     stdio: 'inherit',
@@ -31,7 +40,10 @@ const result = spawnSync(
 process.exit(result.status ?? 1);
 
 function findNode22() {
-  if (Number(process.versions.node.split('.')[0]) >= 22) {
+  const major = Number(process.versions.node.split('.')[0]);
+
+  // Prefer an actual Node 22 when packaging node22-* targets.
+  if (major === 22) {
     return process.execPath;
   }
 
@@ -41,18 +53,25 @@ function findNode22() {
 
   const nvmDir = path.join(os.homedir(), '.nvm', 'versions', 'node');
 
-  if (!fs.existsSync(nvmDir)) {
-    return '';
+  if (fs.existsSync(nvmDir)) {
+    const candidates = fs
+      .readdirSync(nvmDir)
+      .filter((version) => /^v22\./.test(version))
+      .sort()
+      .reverse()
+      .map((version) => path.join(nvmDir, version, 'bin', 'node'));
+
+    const match = candidates.find(isExecutable);
+    if (match) {
+      return match;
+    }
   }
 
-  const candidates = fs
-    .readdirSync(nvmDir)
-    .filter((version) => /^v2[2-9]\./.test(version))
-    .sort()
-    .reverse()
-    .map((version) => path.join(nvmDir, version, 'bin', 'node'));
+  if (major > 22) {
+    return process.execPath;
+  }
 
-  return candidates.find(isExecutable) ?? '';
+  return '';
 }
 
 function isExecutable(filePath) {

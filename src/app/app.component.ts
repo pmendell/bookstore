@@ -156,8 +156,17 @@ export class AppComponent {
     }
 
     try {
-      const regex = this.buildFilterRegex(filter);
-      return this.entries().filter((entry) => regex.test(this.keywordsSearchText(entry)));
+      if (this.regexFilterMode()) {
+        const regex = this.buildFilterRegex(filter);
+        return this.entries().filter((entry) => regex.test(this.keywordsSearchText(entry)));
+      }
+
+      const terms = filter.split(/\s+/).filter(Boolean).map((term) => term.toLocaleLowerCase());
+      return this.entries().filter((entry) =>
+        terms.every((term) =>
+          entry.keywords.some((keyword) => keyword.toLocaleLowerCase() === term),
+        ),
+      );
     } catch {
       return [];
     }
@@ -654,19 +663,11 @@ export class AppComponent {
   }
 
   private normalizeStoredKeywords(keywords: string[]): string[] {
-    return keywords.map((keyword) => keyword.trim()).filter(Boolean);
+    return keywords.flatMap((keyword) => this.parseKeywords(keyword));
   }
 
   private buildFilterRegex(filter: string): RegExp {
-    if (this.regexFilterMode()) {
-      return new RegExp(filter, 'i');
-    }
-
-    return new RegExp(this.escapeRegex(filter), 'i');
-  }
-
-  private escapeRegex(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(filter, 'i');
   }
 
   private async openStoredFile(storedFile: unknown, password: string): Promise<BookmarkFile> {

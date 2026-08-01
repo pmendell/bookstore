@@ -94,4 +94,83 @@ describe('AppComponent', () => {
     expect(app.entries()[0].keywords).toEqual(['say "hello"']);
     expect(app.keywordText(app.entries()[0])).toBe('"say \\"hello\\""');
   });
+
+  it('should treat periods as part of a keyword, not separators', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+
+    app.entries.set([
+      {
+        id: 'entry-1',
+        url: '',
+        keywords: [],
+        lastAccess: '',
+        attributes: {},
+      },
+    ]);
+
+    app.updateKeywords('entry-1', 'Big Yellow.Taxi');
+
+    expect(app.entries()[0].keywords).toEqual(['Big', 'Yellow.Taxi']);
+  });
+
+  it('should re-split spaced keywords when loading stored arrays', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+
+    const entries = (
+      app as unknown as {
+        validateEntries(entries: unknown): Array<{ keywords: string[] }>;
+      }
+    ).validateEntries([
+      {
+        id: 'entry-1',
+        url: 'https://example.com',
+        keywords: ['Big Yellow Taxi', 'Big Yellow.Taxi'],
+        lastAccess: '',
+        attributes: {},
+      },
+    ]);
+
+    expect(entries[0].keywords).toEqual(['Big', 'Yellow', 'Taxi', 'Big', 'Yellow.Taxi']);
+  });
+
+  it('should filter plain search as whitespace-separated keyword terms', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+
+    app.entries.set([
+      {
+        id: 'taxi',
+        url: 'https://example.com/taxi',
+        keywords: ['Big', 'Yellow', 'Taxi'],
+        lastAccess: '',
+        attributes: {},
+      },
+      {
+        id: 'dot',
+        url: 'https://example.com/dot',
+        keywords: ['Big', 'Yellow.Taxi'],
+        lastAccess: '',
+        attributes: {},
+      },
+      {
+        id: 'other',
+        url: 'https://example.com/other',
+        keywords: ['Blue', 'Cab'],
+        lastAccess: '',
+        attributes: {},
+      },
+    ]);
+    app.regexFilterMode.set(false);
+
+    app.filterText.set('Big Yellow Taxi');
+    expect(app.filteredEntries().map((entry) => entry.id)).toEqual(['taxi']);
+
+    app.filterText.set('Big Yellow.Taxi');
+    expect(app.filteredEntries().map((entry) => entry.id)).toEqual(['dot']);
+
+    app.filterText.set('Yellow');
+    expect(app.filteredEntries().map((entry) => entry.id)).toEqual(['taxi']);
+  });
 });
